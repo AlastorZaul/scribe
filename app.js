@@ -57,6 +57,13 @@ const els = {
   noteSave: $("note-save"),
   noteDelete: $("note-delete"),
   assistantBtn: $("assistant-btn"),
+  noteExtract: $("note-extract"),
+  gptDialog: $("gpt-dialog"),
+  gptSearch: $("gpt-search"),
+  gptAll: $("gpt-all"),
+  gptList: $("gpt-list"),
+  gptCount: $("gpt-count"),
+  gptImport: $("gpt-import"),
 };
 
 /* ---------- Données ---------- */
@@ -273,7 +280,8 @@ function renderNotes() {
     els.noteList.replaceChildren(li);
     return;
   }
-  const sorted = [...notes].sort((a, b) => (a.type || "").localeCompare(b.type || "", "fr") || (a.name || "").localeCompare(b.name || "", "fr"));
+  const rank = (n) => (n.type === "Conversation" ? 1 : 0); // conversations importées en bas
+  const sorted = [...notes].sort((a, b) => rank(a) - rank(b) || (a.type || "").localeCompare(b.type || "", "fr") || (a.name || "").localeCompare(b.name || "", "fr"));
   els.noteList.replaceChildren(...sorted.map((n) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
@@ -307,6 +315,7 @@ function openNote(id) {
   f.type.value = n ? n.type : "Personnage";
   f.content.value = n ? n.content : "";
   els.noteDelete.hidden = !n;
+  els.noteExtract.hidden = !n || n.type !== "Conversation";
   closeSidebar();
   els.noteDialog.showModal();
   if (!n) f.name.focus();
@@ -534,14 +543,129 @@ function exportNovel() {
 
 async function importNovel(file) {
   try {
+    const gpt = await readChatGptFile(file);
+    if (gpt) { openGptDialog(gpt); return; }
+  } catch (e) {
+    alert(e.message || "Fichier illisible.");
+    return;
+  }
+  try {
     const n = JSON.parse(await file.text());
     if (!isValidNovel(n)) throw new Error("format");
     const ok = confirm(`Remplacer le roman ouvert par « ${n.title || "Sans titre"} » (${plural(n.chapters.length, "chapitre")}) ? Pensez à exporter l'actuel avant si besoin.`);
     if (!ok) return;
     replaceNovel(n);
   } catch (e) {
-    alert("Ce fichier n'est pas une sauvegarde Scribe valide.");
+    alert("Ce fichier n'est ni une sauvegarde Scribe ni un export ChatGPT.");
   }
+}
+
+/* ---------- Import ChatGPT ---------- */
+
+let gptConvs = [];
+const gptChecked = new Set();
+
+function openGptDialog(list) {
+  gptConvs = list;
+  gptChecked.clear();
+  els.gptSearch.value = "";
+  renderGptList();
+  closeSidebar();
+  els.gptDialog.showModal();
+}
+
+function gptMatches(c, q) {
+  if (!q) return true;
+  return c.title.toLowerCase().includes(q) || c.messages.some((m) => m.text.toLowerCase().includes(q));
+}
+
+function renderGptList() {
+  const q = els.gptSearch.value.trim().toLowerCase();
+  const imported = new Set((novel.notes || []).map((n) => n.source).filter(Boolean));
+  const shown = gptConvs.filter((c) => gptMatches(c, q));
+  els.gptList.replaceChildren(...shown.slice(0, 300).map((c) => {
+    const li = document.createElement("li");
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = gptChecked.has(c.key);
+    box.addEventListener("change", () => { box.checked ? gptChecked.add(c.key) : gptChecked.delete(c.key); updateGptCount(); });
+    const text = document.createElement("span");
+    const title = document.createElement("strong");
+    title.textContent = c.title;
+    const meta = document.createElement("small");
+    const when = c.updated || c.date;
+    meta.textContent = [when ? when.toLocaleDateString("fr-FR", { dateStyle: "medium" }) : "", plural(c.messages.length, "message"),
+      imported.has(`chatgpt:${c.key}`) ? "déjà importée (sera mise à jour)" : ""].filter(Boolean).join(" · ");
+    const first = document.createElement("span");
+    first.className = "gpt-preview";
+    first.textContent = (c.messages.find((m) => m.role === "user") || c.messages[0]).text.slice(0, 160);
+    text.append(title, meta, first);
+    label.append(box, text);
+    li.append(label);
+    return li;
+  }));
+  if (!shown.length) {
+    const li = document.createElement("li");
+    li.className = "hint";
+    li.textContent = "Aucune conversation ne correspond.";
+    els.gptList.append(li);
+  } else if (shown.length > 300) {
+    const li = document.createElement("li");
+    li.className = "hint";
+    li.textContent = `${shown.length - 300} autres conversations : affinez la recherche pour les voir.`;
+    els.gptList.append(li);
+  }
+  updateGptCount();
+}
+
+function updateGptCount() {
+  els.gptCount.textContent = gptChecked.size ? `${plural(gptChecked.size, "conversation")} sélectionnée${gptChecked.size > 1 ? "s" : ""}` : `${plural(gptConvs.length, "conversation")} dans l'export`;
+  els.gptImport.disabled = gptChecked.size === 0;
+}
+
+function importGptSelection() {
+  const now = nowIso();
+  novel.notes = novel.notes || [];
+  let count = 0;
+  for (const c of gptConvs) {
+    if (!gptChecked.has(c.key)) continue;
+    const source = `chatgpt:${c.key}`;
+    const content = transcript(c.messages);
+    const existing = novel.notes.find((n) => n.source === source);
+    if (existing) Object.assign(existing, { name: c.title, content, updatedAt: now });
+    else novel.notes.push({ id: newId(), type: "Conversation", name: c.title, content, source, createdAt: now, updatedAt: now });
+    count++;
+  }
+  els.gptDialog.close();
+  renderNotes();
+  showTab("notes");
+  changed();
+  persist();
+  if (count) alert(`${plural(count, "conversation")} importée${count > 1 ? "s" : ""}. Ouvrez-en une dans les fiches et cliquez sur « Extraire des fiches » pour que l'assistant en tire personnages et lieux.`);
+}
+
+/** Ajoute les fiches proposées par l'assistant, en complétant celles qui existent déjà. */
+function addNotesFromAssistant(list, sourceName) {
+  const now = nowIso();
+  novel.notes = novel.notes || [];
+  let created = 0, updated = 0;
+  for (const n of list) {
+    const same = novel.notes.find((x) => x.type !== "Conversation" && (x.name || "").trim().toLowerCase() === n.name.toLowerCase());
+    if (same) {
+      same.content = `${same.content || ""}\n\nAjouté depuis « ${sourceName} » :\n${n.content}`.trim();
+      same.updatedAt = now;
+      updated++;
+    } else {
+      novel.notes.push({ id: newId(), type: n.type, name: n.name, content: n.content, createdAt: now, updatedAt: now });
+      created++;
+    }
+  }
+  renderNotes();
+  showTab("notes");
+  changed();
+  persist();
+  return { created, updated };
 }
 
 /* ---------- Synchronisation ---------- */
@@ -852,7 +976,23 @@ const assistant = createAssistant({
   editor: els.editor,
   applyEdit,
   countWords,
+  addNotes: addNotesFromAssistant,
 });
+
+els.noteExtract.addEventListener("click", () => {
+  const n = (novel.notes || []).find((x) => x.id === editingNoteId);
+  if (!n) return;
+  els.noteDialog.close();
+  assistant.extractNotes(n);
+});
+els.gptSearch.addEventListener("input", renderGptList);
+els.gptAll.addEventListener("click", () => {
+  const q = els.gptSearch.value.trim().toLowerCase();
+  gptConvs.filter((c) => gptMatches(c, q)).forEach((c) => gptChecked.add(c.key));
+  renderGptList();
+});
+els.gptImport.addEventListener("click", importGptSelection);
+els.gptDialog.querySelector("[data-close]").addEventListener("click", () => els.gptDialog.close());
 els.assistantBtn.addEventListener("click", () => assistant.toggle());
 els.historyDialog.querySelector("[data-close]").addEventListener("click", () => els.historyDialog.close());
 els.versionList.addEventListener("click", (e) => {

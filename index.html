@@ -38,7 +38,7 @@
         <button class="btn btn-quiet" id="history-btn" type="button">Historique</button>
         <button class="btn btn-quiet" id="export-btn" type="button">Exporter</button>
         <button class="btn btn-quiet" id="import-btn" type="button">Importer</button>
-        <input id="import-file" type="file" accept=".json,application/json" hidden>
+        <input id="import-file" type="file" accept=".json,.zip,application/json,application/zip" hidden>
       </div>
     </aside>
 
@@ -159,17 +159,39 @@
             <option>Objet</option>
             <option>Intrigue</option>
             <option>Autre</option>
+            <option>Conversation</option>
           </select>
         </label>
       </div>
       <label>Notes <textarea name="content" rows="10" placeholder="Apparence, caractère, passé, relations, détails à ne pas oublier…"></textarea></label>
       <div class="dialog-actions">
         <button class="btn btn-quiet danger" id="note-delete" type="button">Supprimer</button>
+        <button class="btn" id="note-extract" type="button" hidden>✦ Extraire des fiches</button>
         <span class="spacer"></span>
         <button class="btn" value="cancel" formnovalidate type="submit">Fermer</button>
         <button class="btn btn-primary" id="note-save" type="button">Enregistrer</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="dialog dialog-wide" id="gpt-dialog" aria-labelledby="gpt-title">
+    <div class="dialog-head">
+      <h2 id="gpt-title">Importer des conversations ChatGPT</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer">✕</button>
+    </div>
+    <div class="gpt-body">
+      <p class="hint">Cochez les conversations qui concernent votre roman. Elles seront rangées dans les fiches, et l'assistant pourra en tirer des fiches personnages et lieux.</p>
+      <div class="gpt-tools">
+        <input id="gpt-search" type="search" placeholder="Rechercher dans les titres et les messages…" aria-label="Rechercher">
+        <button class="btn btn-quiet" id="gpt-all" type="button">Tout cocher</button>
+      </div>
+      <ul class="gpt-list" id="gpt-list"></ul>
+    </div>
+    <div class="dialog-actions gpt-foot">
+      <span class="hint small" id="gpt-count"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" id="gpt-import" type="button">Importer</button>
+    </div>
   </dialog>
 
   <dialog class="dialog" id="goal-dialog" aria-labelledby="goal-title-h">
@@ -228,6 +250,7 @@
   </dialog>
 
   <script src="sync.js"></script>
+  <script src="import-chatgpt.js"></script>
   <script src="ai.js"></script>
   <script src="app.js"></script>
 </body>

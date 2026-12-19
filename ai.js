@@ -123,7 +123,26 @@ function renderRichText(el, text) {
   if (last < text.length) el.append(text.slice(last));
 }
 
-function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }) {
+const NOTE_TYPES = ["Personnage", "Lieu", "Objet", "Intrigue", "Autre"];
+
+/** Lit les fiches proposées par l'IA, au format « ### Type : Nom » suivi des notes. */
+function parseNotes(text) {
+  const out = [];
+  let cur = null;
+  for (const line of text.split("\n")) {
+    const m = line.match(/^#{2,4}\s*([^:：]+?)\s*[:：]\s*(.+?)\s*$/);
+    if (m) {
+      const type = NOTE_TYPES.find((t) => t.toLowerCase() === m[1].trim().toLowerCase().replace(/s$/, "")) || "Autre";
+      cur = { type, name: m[2].replace(/\*+/g, "").trim(), content: "" };
+      out.push(cur);
+    } else if (cur) {
+      cur.content += line + "\n";
+    }
+  }
+  return out.map((n) => ({ ...n, content: n.content.trim() })).filter((n) => n.name);
+}
+
+function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords, addNotes }) {
   const $ = (id) => document.getElementById(id);
   const ui = {
     panel: $("assistant"),
@@ -166,7 +185,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
   }
 
   function notesBlock(novel) {
-    const notes = (novel.notes || []).filter((n) => (n.name || n.content || "").trim());
+    const notes = (novel.notes || []).filter((n) => n.type !== "Conversation" && (n.name || n.content || "").trim());
     if (!notes.length) return "";
     return "<fiches>\n" + notes.map((n) => `## ${n.type || "Fiche"} : ${n.name || "Sans nom"}\n${n.content || ""}`).join("\n\n") + "\n</fiches>";
   }
@@ -515,7 +534,49 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
     if (!ui.panel.hidden && document.activeElement === editor) updateScope();
   });
 
+  function extractNotes(note) {
+    chat = [];
+    ui.conversation.replaceChildren();
+    bubble("user", `Extraire des fiches de « ${note.name} »`);
+    const novel = getNovel();
+    const existing = notesBlock(novel);
+    const content = [
+      { type: "text", text: `Roman « ${novel.title || "Sans titre"} ».` + (existing ? `\nFiches déjà existantes :\n${existing}` : "\nAucune fiche pour l'instant.") },
+      { type: "text", text: `<conversation_chatgpt titre="${note.name}">\n${note.content}\n</conversation_chatgpt>` },
+      { type: "text", text: `Voici une conversation de travail entre l'auteur et ChatGPT à propos de ce roman. Extrais-en les éléments que l'auteur a retenus pour son histoire : personnages, lieux, objets importants, éléments d'intrigue. Ignore les propositions qu'il a écartées et les digressions.
+Pour chaque élément, écris une fiche exactement sous cette forme :
+### Type : Nom
+Notes en quelques lignes : description, rôle, relations, détails établis.
+
+Le Type est l'un de : ${NOTE_TYPES.join(", ")}. Ne crée pas de fiche en double avec les fiches existantes : si la conversation apporte du nouveau sur l'une d'elles, écris une fiche du même nom avec seulement les informations nouvelles. N'ajoute rien avant ni après les fiches.` },
+    ];
+    run({
+      userContent: content,
+      history: [],
+      onDone: (text, out) => {
+        const notes = parseNotes(text);
+        if (!notes.length) {
+          addResultButtons(out, [copyButton(text)]);
+          const p = document.createElement("p");
+          p.className = "hint small";
+          p.textContent = "Je n'ai pas reconnu de fiche dans cette réponse. Chaque fiche doit commencer par « ### Type : Nom ».";
+          out.div.append(p);
+          return;
+        }
+        addResultButtons(out, [
+          [`Créer ${notes.length} fiche${notes.length > 1 ? "s" : ""}`, (b) => {
+            const r = addNotes(notes, note.name);
+            b.textContent = `${r.created} créée${r.created > 1 ? "s" : ""}, ${r.updated} complétée${r.updated > 1 ? "s" : ""}`;
+            b.disabled = true;
+          }, true],
+          copyButton(text),
+        ]);
+      },
+    });
+  }
+
   const api = {
+    extractNotes(note) { this.open(); if (!ui.main.hidden) extractNotes(note); },
     open() {
       ui.panel.hidden = false;
       document.body.classList.add("assistant-open");
