@@ -525,7 +525,11 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords, 
     showSettings(true, "Clé supprimée de cet appareil.");
   });
 
+  $("open-web-ai").addEventListener("click", () => window.open(webAi().url, "_blank", "noopener"));
+
   function updateModeHint() {
+    $("manual-bar").hidden = mode() !== "manual";
+    $("open-web-ai").textContent = `Ouvrir ${webAi().name}`;
     ui.cost.textContent = mode() === "manual" ? `Mode gratuit : copier-coller avec ${webAi().name}`
       : sessionCost ? ui.cost.textContent : (settings.model === "haiku" ? "Mode économique (Haiku)" : "");
   }
