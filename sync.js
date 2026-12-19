@@ -152,6 +152,21 @@ async function checkRepo(cfg) {
   return { private: data.private, canWrite: !!(data.permissions && data.permissions.push), url: data.html_url };
 }
 
+/** Traduit une erreur GitHub en message compréhensible. */
+function explainError(e) {
+  const msg = e.message || "";
+  if (e.status === 0) return "Pas de connexion à GitHub.";
+  if (e.status === 401) return "Jeton refusé ou expiré. Créez-en un nouveau et collez-le dans Synchronisation.";
+  if (e.status === 403 && /not accessible/i.test(msg)) {
+    return "Le jeton n'a pas le droit d'écrire dans ce dépôt. Dans les réglages du jeton sur GitHub, mettez « Contents » sur « Read and write ».";
+  }
+  if (e.status === 404) return "Dépôt introuvable avec ce jeton. Vérifiez le nom du dépôt et que le jeton y donne accès.";
+  if (/repository is empty/i.test(msg)) {
+    return "Le dépôt est vide. Sur GitHub, ajoutez-y un premier fichier (par exemple un README), puis réessayez.";
+  }
+  return `GitHub a répondu : ${msg || "erreur inconnue"} (code ${e.status}).`;
+}
+
 /* ---------- Moteur de synchronisation ---------- */
 
 function createSync({ getNovel, setNovel, isEmpty, onStatus }) {
@@ -161,6 +176,7 @@ function createSync({ getNovel, setNovel, isEmpty, onStatus }) {
   let changeCount = 0;
   let timer = null;
   let firstChangeAt = 0;
+  let lastError = "";
 
   const IDLE_MS = 20000;      // envoi 20 s après la dernière frappe
   const MAX_WAIT_MS = 120000; // et au moins toutes les 2 min pendant l'écriture
@@ -236,15 +252,15 @@ function createSync({ getNovel, setNovel, isEmpty, onStatus }) {
           await runOnce();
         } catch (e) {
           // Le fichier a changé entre la lecture et l'écriture : on recommence une fois.
-          if (e.status === 409 || e.status === 422) await runOnce();
+          if ((e.status === 409 || e.status === 422) && !/empty/i.test(e.message)) await runOnce();
           else throw e;
         }
+        lastError = "";
         status(meta.dirty ? "pending" : "ok");
       } catch (e) {
         console.error(e);
-        const detail = e.status === 401 ? "Jeton refusé ou expiré."
-          : e.status === 403 || e.status === 404 ? "Accès au dépôt refusé. Vérifiez le jeton et le nom du dépôt."
-          : e.message;
+        lastError = explainError(e);
+        const detail = lastError;
         status(e.status === 0 ? "offline" : "error", detail);
       } finally {
         running = null;
@@ -283,6 +299,7 @@ function createSync({ getNovel, setNovel, isEmpty, onStatus }) {
 
   return {
     sync, flush, markChanged, configure, disconnect, settings, configured,
+    lastError: () => lastError,
     versions: () => listVersions(meta),
     readVersion: (sha) => readFile(meta, sha),
     refreshStatus: () => status(configured() ? (meta.dirty ? "pending" : "ok") : "off"),

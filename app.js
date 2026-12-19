@@ -346,14 +346,14 @@ function renderSyncStatus({ state, detail, lastSyncAt, configured }) {
     syncing: "Synchronisation…",
     ok: lastSyncAt ? `Synchronisé à ${formatTime(lastSyncAt)}` : "Synchronisé",
     offline: "Hors ligne, envoi plus tard",
-    error: "Erreur de synchronisation",
+    error: "Erreur de synchronisation (cliquer pour le détail)",
   };
   els.syncStatus.textContent = labels[state] || "";
   els.syncStatus.dataset.state = state;
   els.syncStatus.title = detail || (configured ? "Cliquer pour synchroniser maintenant" : "Configurer la synchronisation");
 }
 
-function openSyncDialog() {
+function openSyncDialog(errorText) {
   const s = sync.settings();
   const f = els.syncForm.elements;
   f.repo.value = s.repo;
@@ -363,7 +363,7 @@ function openSyncDialog() {
   f.token.placeholder = s.hasToken ? "Jeton déjà enregistré (laisser vide pour le garder)" : "github_pat_…";
   f.token.required = !s.hasToken;
   els.syncDisconnect.hidden = !s.hasToken;
-  els.syncError.textContent = "";
+  els.syncError.textContent = typeof errorText === "string" ? errorText : "";
   closeSidebar();
   els.syncDialog.showModal();
 }
@@ -381,12 +381,11 @@ async function saveSyncSettings() {
       sync.disconnect();
       return;
     }
-    els.syncDialog.close();
     await sync.sync();
+    if (sync.lastError()) { els.syncError.textContent = sync.lastError(); return; }
+    els.syncDialog.close();
   } catch (e) {
-    els.syncError.textContent = e.status === 401 ? "Jeton refusé ou expiré."
-      : e.status === 404 ? "Dépôt introuvable avec ce jeton. Vérifiez son nom et les droits du jeton."
-      : e.message;
+    els.syncError.textContent = e.status !== undefined ? explainError(e) : e.message;
   } finally {
     els.syncSave.disabled = false;
   }
@@ -597,8 +596,12 @@ els.importFile.addEventListener("change", () => {
   if (f) importNovel(f);
 });
 
-els.syncBtn.addEventListener("click", openSyncDialog);
-els.syncStatus.addEventListener("click", () => (sync.configured() ? sync.sync() : openSyncDialog()));
+els.syncBtn.addEventListener("click", () => openSyncDialog(sync.lastError()));
+els.syncStatus.addEventListener("click", () => {
+  if (sync.lastError()) openSyncDialog(sync.lastError());
+  else if (sync.configured()) sync.sync();
+  else openSyncDialog();
+});
 els.syncSave.addEventListener("click", saveSyncSettings);
 els.syncForm.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); saveSyncSettings(); }
