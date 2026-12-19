@@ -18,13 +18,21 @@ Le bouton **Synchronisation** relie Scribe à un dépôt GitHub **privé** (par 
 - À l'ouverture, Scribe récupère ce qui a été écrit sur un autre appareil. Si les deux ont changé, la fusion se fait chapitre par chapitre (la modification la plus récente l'emporte) et la version écartée reste dans l'historique.
 - **Historique** liste les versions : on peut relire un ancien chapitre, le restaurer, récupérer un chapitre supprimé ou revenir à une version complète.
 
+## Aides à l'écriture
+
+- **Fiches** (onglet à côté des chapitres) : personnages, lieux, objets, intrigues. Elles sont synchronisées avec le roman et servent de mémoire à l'assistant.
+- **Objectifs** : mots par jour et longueur visée du roman, avec une barre de progression sous le titre.
+- **Assistant** (bouton ✦ en haut) : Claude, l'IA d'Anthropic, propose de reformuler ou corriger un passage, écrire la suite, donner des idées ou un avis de lecteur, vérifier la cohérence avec le reste du roman, et répond aux questions. Rien n'est modifié sans un clic sur « Remplacer » ou « Insérer ».
+
+L'assistant demande une clé API Anthropic (console Claude, paiement à l'usage), saisie une fois par appareil et jamais synchronisée. Le coût estimé de la session s'affiche sous la conversation. Le SDK officiel `@anthropic-ai/sdk` est inclus dans `vendor/` (licence Apache 2.0) pour ne dépendre d'aucun CDN.
+
 Sur téléphone, « Ajouter à l'écran d'accueil » donne une icône qui ouvre Scribe comme une application, même hors ligne.
 
 ## Feuille de route
 
 1. Éditeur de roman dans le navigateur ✅
 2. Historique et synchronisation entre appareils via un dépôt GitHub privé ✅
-3. Aides à l'écriture : fiches personnages et lieux, objectifs, aide par IA
+3. Aides à l'écriture : fiches personnages et lieux, objectifs, aide par IA ✅
 4. Essais sur PC et téléphone, finitions
 
 ## Développement

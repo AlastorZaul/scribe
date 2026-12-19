@@ -41,20 +41,24 @@ function mergeNovels(local, remote) {
     if (!tomb.has(t.id) || time(t.at) > time(tomb.get(t.id))) tomb.set(t.id, t.at);
   }
 
-  const L = new Map(local.chapters.map((c) => [c.id, c]));
-  const R = new Map(remote.chapters.map((c) => [c.id, c]));
-  const chosen = new Map();
-  for (const id of new Set([...L.keys(), ...R.keys()])) {
-    const l = L.get(id), r = R.get(id);
-    const c = !r ? l : !l ? r : time(r.updatedAt) > time(l.updatedAt) ? r : l;
-    if (tomb.has(id) && time(tomb.get(id)) >= time(c.updatedAt)) continue;
-    chosen.set(id, c);
-  }
-
   const localFirst = time(local.orderUpdatedAt) >= time(remote.orderUpdatedAt);
-  const [a, b] = localFirst ? [local, remote] : [remote, local];
-  const order = [...a.chapters, ...b.chapters].map((c) => c.id)
-    .filter((id, i, arr) => chosen.has(id) && arr.indexOf(id) === i);
+
+  // Fusionne une liste d'éléments datés (chapitres, fiches) en respectant les suppressions.
+  function mergeList(la = [], ra = [], localOrder = true) {
+    const L = new Map(la.map((c) => [c.id, c]));
+    const R = new Map(ra.map((c) => [c.id, c]));
+    const chosen = new Map();
+    for (const id of new Set([...L.keys(), ...R.keys()])) {
+      const l = L.get(id), r = R.get(id);
+      const c = !r ? l : !l ? r : time(r.updatedAt) > time(l.updatedAt) ? r : l;
+      if (tomb.has(id) && time(tomb.get(id)) >= time(c.updatedAt)) continue;
+      chosen.set(id, c);
+    }
+    const [a, b] = localOrder ? [la, ra] : [ra, la];
+    return [...a, ...b].map((c) => c.id)
+      .filter((id, i, arr) => chosen.has(id) && arr.indexOf(id) === i)
+      .map((id) => chosen.get(id));
+  }
 
   const titleFromLocal = time(local.titleUpdatedAt) >= time(remote.titleUpdatedAt);
   const merged = {
@@ -63,7 +67,8 @@ function mergeNovels(local, remote) {
     title: titleFromLocal ? local.title : remote.title,
     titleUpdatedAt: titleFromLocal ? local.titleUpdatedAt : remote.titleUpdatedAt,
     orderUpdatedAt: localFirst ? local.orderUpdatedAt : remote.orderUpdatedAt,
-    chapters: order.map((id) => chosen.get(id)),
+    chapters: mergeList(local.chapters, remote.chapters, localFirst),
+    notes: mergeList(local.notes, remote.notes, true),
     deleted: [...tomb].map(([id, at]) => ({ id, at })),
     updatedAt: new Date().toISOString(),
   };

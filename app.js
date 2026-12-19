@@ -40,6 +40,23 @@ const els = {
   historyDialog: $("history-dialog"),
   versionList: $("version-list"),
   versionDetail: $("version-detail"),
+  goalBtn: $("goal-btn"),
+  goalLabel: $("goal-label"),
+  goalFill: $("goal-fill"),
+  goalDialog: $("goal-dialog"),
+  goalForm: $("goal-form"),
+  goalSave: $("goal-save"),
+  tabChapters: $("tab-chapters"),
+  tabNotes: $("tab-notes"),
+  panelChapters: $("panel-chapters"),
+  panelNotes: $("panel-notes"),
+  noteList: $("note-list"),
+  addNote: $("add-note"),
+  noteDialog: $("note-dialog"),
+  noteForm: $("note-form"),
+  noteSave: $("note-save"),
+  noteDelete: $("note-delete"),
+  assistantBtn: $("assistant-btn"),
 };
 
 /* ---------- Données ---------- */
@@ -58,7 +75,7 @@ function newChapter(number) {
 function newNovel() {
   const now = nowIso();
   const first = newChapter(1);
-  return { version: 1, title: "Mon roman", chapters: [first], currentId: first.id, deleted: [], createdAt: now, updatedAt: now };
+  return { version: 1, title: "Mon roman", chapters: [first], notes: [], currentId: first.id, deleted: [], createdAt: now, updatedAt: now };
 }
 
 function isValidNovel(n) {
@@ -171,6 +188,204 @@ function renderStats() {
   els.novelStats.textContent = `${plural(novel.chapters.length, "chapitre")} · ${plural(total, "mot")}`;
   const active = els.chapterList.querySelector('[aria-current="true"] .count');
   if (active) active.textContent = fmt(words);
+  renderGoal(total);
+}
+
+/* ---------- Objectifs ---------- */
+
+const DAILY_KEY = "scribe.daily.v1";
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+/** Mots écrits aujourd'hui sur cet appareil, mesurés depuis le total au premier lancement du jour. */
+function wordsToday(total) {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(DAILY_KEY)); } catch (_) { d = null; }
+  if (!d || d.date !== todayKey()) {
+    d = { date: todayKey(), start: total };
+    localStorage.setItem(DAILY_KEY, JSON.stringify(d));
+  }
+  return Math.max(0, total - d.start);
+}
+
+/** Les mots arrivés d'un autre appareil ne comptent pas comme écrits ici aujourd'hui. */
+function shiftDailyBaseline(delta) {
+  try {
+    const d = JSON.parse(localStorage.getItem(DAILY_KEY));
+    if (d && d.date === todayKey()) { d.start += delta; localStorage.setItem(DAILY_KEY, JSON.stringify(d)); }
+  } catch (_) { /* ignoré */ }
+}
+
+function totalWords(n = novel) {
+  return n.chapters.reduce((s, c) => s + countWords(c.content), 0);
+}
+
+function renderGoal(total) {
+  const g = novel.goals || {};
+  const today = wordsToday(total);
+  let label, ratio;
+  if (g.daily > 0) {
+    label = `Aujourd'hui : ${fmt(today)} / ${fmt(g.daily)} mots`;
+    ratio = today / g.daily;
+  } else if (g.total > 0) {
+    label = `Roman : ${fmt(total)} / ${fmt(g.total)} mots`;
+    ratio = total / g.total;
+  } else {
+    label = today > 0 ? `Aujourd'hui : ${plural(today, "mot")} · fixer un objectif` : "Fixer un objectif";
+    ratio = 0;
+  }
+  if (g.daily > 0 && g.total > 0) label += ` · roman ${Math.min(100, Math.round((total / g.total) * 100))} %`;
+  els.goalLabel.textContent = label;
+  els.goalFill.style.width = `${Math.min(100, Math.round(ratio * 100))}%`;
+  els.goalBtn.classList.toggle("done", ratio >= 1);
+}
+
+function openGoalDialog() {
+  const g = novel.goals || {};
+  els.goalForm.elements.daily.value = g.daily || "";
+  els.goalForm.elements.total.value = g.total || "";
+  closeSidebar();
+  els.goalDialog.showModal();
+}
+
+function saveGoals() {
+  const daily = Math.max(0, parseInt(els.goalForm.elements.daily.value, 10) || 0);
+  const total = Math.max(0, parseInt(els.goalForm.elements.total.value, 10) || 0);
+  novel.goals = { daily, total, updatedAt: nowIso() };
+  els.goalDialog.close();
+  renderStats();
+  changed();
+}
+
+/* ---------- Fiches ---------- */
+
+let editingNoteId = null;
+
+function renderNotes() {
+  const notes = novel.notes || [];
+  if (!notes.length) {
+    const li = document.createElement("li");
+    li.className = "hint empty";
+    li.textContent = "Créez des fiches pour vos personnages et vos lieux. L'assistant s'en servira.";
+    els.noteList.replaceChildren(li);
+    return;
+  }
+  const sorted = [...notes].sort((a, b) => (a.type || "").localeCompare(b.type || "", "fr") || (a.name || "").localeCompare(b.name || "", "fr"));
+  els.noteList.replaceChildren(...sorted.map((n) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.note = n.id;
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = n.name || "Sans nom";
+    const type = document.createElement("span");
+    type.className = "count";
+    type.textContent = n.type || "";
+    b.append(name, type);
+    li.append(b);
+    return li;
+  }));
+}
+
+function showTab(which) {
+  const notes = which === "notes";
+  els.tabChapters.setAttribute("aria-selected", String(!notes));
+  els.tabNotes.setAttribute("aria-selected", String(notes));
+  els.panelChapters.hidden = notes;
+  els.panelNotes.hidden = !notes;
+}
+
+function openNote(id) {
+  const n = (novel.notes || []).find((x) => x.id === id);
+  editingNoteId = n ? n.id : null;
+  const f = els.noteForm.elements;
+  f.name.value = n ? n.name : "";
+  f.type.value = n ? n.type : "Personnage";
+  f.content.value = n ? n.content : "";
+  els.noteDelete.hidden = !n;
+  closeSidebar();
+  els.noteDialog.showModal();
+  if (!n) f.name.focus();
+}
+
+function saveNote() {
+  if (!els.noteForm.reportValidity()) return;
+  const f = els.noteForm.elements;
+  const now = nowIso();
+  novel.notes = novel.notes || [];
+  let n = novel.notes.find((x) => x.id === editingNoteId);
+  if (!n) {
+    n = { id: newId(), createdAt: now };
+    novel.notes.push(n);
+  }
+  Object.assign(n, { name: f.name.value.trim(), type: f.type.value, content: f.content.value, updatedAt: now });
+  els.noteDialog.close();
+  renderNotes();
+  changed();
+}
+
+function deleteNote() {
+  const n = (novel.notes || []).find((x) => x.id === editingNoteId);
+  if (!n || !confirm(`Supprimer la fiche « ${n.name} » ?`)) return;
+  novel.notes = novel.notes.filter((x) => x.id !== n.id);
+  novel.deleted = [...(novel.deleted || []).filter((t) => t.id !== n.id), { id: n.id, at: nowIso() }];
+  els.noteDialog.close();
+  renderNotes();
+  changed();
+}
+
+/* ---------- Modifications proposées par l'assistant ---------- */
+
+/**
+ * Applique un texte de l'IA au chapitre d'où venait la demande.
+ * Si le texte a bougé depuis, on retrouve l'endroit ; sinon on refuse plutôt que d'écrire au mauvais endroit.
+ */
+function applyEdit(sel, text, mode) {
+  const chapter = novel.chapters.find((c) => c.id === sel.chapterId);
+  if (!chapter) return false;
+  const content = chapter.content;
+  let start, end;
+  if (content === sel.original) {
+    [start, end] = mode === "insert" ? [sel.end, sel.end] : [sel.start, sel.end];
+  } else if (mode === "replace" && sel.selected) {
+    start = content.indexOf(sel.selected);
+    if (start < 0 || content.indexOf(sel.selected, start + 1) >= 0) return false;
+    end = start + sel.selected.length;
+  } else if (mode === "insert") {
+    const anchor = sel.original.slice(Math.max(0, sel.end - 80), sel.end);
+    const at = anchor ? content.indexOf(anchor) : 0;
+    if (at < 0 || (anchor && content.indexOf(anchor, at + 1) >= 0)) return false;
+    start = end = at + anchor.length;
+  } else {
+    return false;
+  }
+  let piece = text;
+  if (mode === "replace") {
+    // Garde les espaces et retours à la ligne qui entouraient la sélection.
+    const lead = content.slice(start, end).match(/^\s*/)[0];
+    const trail = content.slice(start, end).match(/\s*$/)[0];
+    piece = lead + text.trim() + trail;
+  }
+  if (mode === "insert") {
+    const prev = content[start - 1], next = content[end];
+    if (prev !== undefined && prev !== "\n") piece = (prev === " " ? "" : " ") + piece;
+    if (prev === "\n" || prev === undefined) piece = piece.replace(/^\s+/, "");
+    if (next !== undefined && next !== "\n") piece = piece + "\n";
+  }
+  chapter.content = content.slice(0, start) + piece + content.slice(end);
+  chapter.updatedAt = nowIso();
+  if (novel.currentId !== chapter.id) openChapter(chapter.id);
+  els.editor.value = chapter.content;
+  renderAll();
+  els.editor.focus();
+  els.editor.setSelectionRange(start, start + piece.length);
+  changed();
+  persist();
+  return true;
 }
 
 function setEditorText(text) {
@@ -190,6 +405,7 @@ function renderAll() {
   setEditorText(cur.content);
   document.title = `${cur.title || "Sans titre"} · ${novel.title || "Scribe"}`;
   renderList();
+  renderNotes();
   renderStats();
 }
 
@@ -251,11 +467,13 @@ function deleteChapter() {
  */
 function replaceNovel(n) {
   const now = nowIso();
-  const keep = new Set(n.chapters.map((c) => c.id));
-  const gone = novel.chapters.filter((c) => !keep.has(c.id)).map((c) => ({ id: c.id, at: now }));
+  const notes = n.notes || [];
+  const keep = new Set([...n.chapters, ...notes].map((c) => c.id));
+  const gone = [...novel.chapters, ...(novel.notes || [])].filter((c) => !keep.has(c.id)).map((c) => ({ id: c.id, at: now }));
   const next = {
     ...n,
     chapters: n.chapters.map((c) => ({ ...c, updatedAt: now })),
+    notes: notes.map((c) => ({ ...c, updatedAt: now })),
     deleted: [...(novel.deleted || []).filter((t) => !keep.has(t.id) && !gone.some((g) => g.id === t.id)), ...gone],
     titleUpdatedAt: now,
     orderUpdatedAt: now,
@@ -331,7 +549,9 @@ async function importNovel(file) {
 const sync = createSync({
   getNovel: () => novel,
   setNovel: (n) => {
-    novel = { ...n, deleted: n.deleted || [] };
+    const before = totalWords();
+    novel = { ...n, deleted: n.deleted || [], notes: n.notes || [] };
+    shiftDailyBaseline(totalWords() - before);
     renderAll();
     persist();
   },
@@ -613,6 +833,27 @@ els.syncDisconnect.addEventListener("click", () => {
 });
 
 els.historyBtn.addEventListener("click", openHistory);
+
+els.goalBtn.addEventListener("click", openGoalDialog);
+els.goalSave.addEventListener("click", saveGoals);
+els.tabChapters.addEventListener("click", () => showTab("chapters"));
+els.tabNotes.addEventListener("click", () => showTab("notes"));
+els.addNote.addEventListener("click", () => openNote(null));
+els.noteList.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-note]");
+  if (b) openNote(b.dataset.note);
+});
+els.noteSave.addEventListener("click", saveNote);
+els.noteDelete.addEventListener("click", deleteNote);
+
+const assistant = createAssistant({
+  getNovel: () => novel,
+  getCurrent: current,
+  editor: els.editor,
+  applyEdit,
+  countWords,
+});
+els.assistantBtn.addEventListener("click", () => assistant.toggle());
 els.historyDialog.querySelector("[data-close]").addEventListener("click", () => els.historyDialog.close());
 els.versionList.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-sha]");

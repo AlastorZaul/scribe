@@ -16,9 +16,23 @@
       <div class="sidebar-head">
         <input id="novel-title" class="novel-title" type="text" aria-label="Titre du roman" placeholder="Titre du roman">
         <p class="novel-stats" id="novel-stats"></p>
+        <button class="goal" id="goal-btn" type="button" title="Régler les objectifs">
+          <span class="goal-label" id="goal-label"></span>
+          <span class="goal-bar"><span id="goal-fill"></span></span>
+        </button>
       </div>
-      <ol class="chapter-list" id="chapter-list"></ol>
-      <button class="btn btn-add" id="add-chapter" type="button">+ Nouveau chapitre</button>
+      <div class="tabs" role="tablist">
+        <button role="tab" type="button" id="tab-chapters" aria-selected="true" aria-controls="panel-chapters">Chapitres</button>
+        <button role="tab" type="button" id="tab-notes" aria-selected="false" aria-controls="panel-notes">Fiches</button>
+      </div>
+      <div class="tab-panel" id="panel-chapters" role="tabpanel">
+        <ol class="chapter-list" id="chapter-list"></ol>
+        <button class="btn btn-add" id="add-chapter" type="button">+ Nouveau chapitre</button>
+      </div>
+      <div class="tab-panel" id="panel-notes" role="tabpanel" hidden>
+        <ul class="chapter-list note-list" id="note-list"></ul>
+        <button class="btn btn-add" id="add-note" type="button">+ Nouvelle fiche</button>
+      </div>
       <div class="sidebar-foot">
         <button class="btn btn-quiet" id="sync-btn" type="button">Synchronisation</button>
         <button class="btn btn-quiet" id="history-btn" type="button">Historique</button>
@@ -37,6 +51,10 @@
         </button>
         <input id="chapter-title" class="chapter-title" type="text" aria-label="Titre du chapitre" placeholder="Titre du chapitre">
         <span class="save-state" id="save-state" aria-live="polite"></span>
+        <button class="assistant-btn" id="assistant-btn" type="button" aria-controls="assistant">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></svg>
+          <span>Assistant</span>
+        </button>
         <button class="icon-btn" id="chapter-menu-btn" type="button" aria-label="Actions du chapitre" aria-haspopup="menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg>
         </button>
@@ -55,7 +73,90 @@
         <span id="chapter-stats"></span>
       </footer>
     </main>
+
+    <aside class="assistant" id="assistant" aria-label="Assistant d'écriture" hidden>
+      <div class="assistant-head">
+        <h2>Assistant</h2>
+        <button class="icon-btn" id="assistant-settings-btn" type="button" aria-label="Réglages de l'assistant" title="Réglages">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4L10.6 6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="assistant-close" type="button" aria-label="Fermer l'assistant">✕</button>
+      </div>
+
+      <div class="assistant-settings" id="assistant-settings" hidden>
+        <p class="hint">L'assistant utilise Claude, l'IA d'Anthropic. Il faut une clé API, payée à l'usage (quelques centimes par demande sur un chapitre).</p>
+        <ol class="hint small">
+          <li>Créez un compte sur la <a href="https://platform.claude.com/" target="_blank" rel="noopener">console Claude</a> et ajoutez un peu de crédit.</li>
+          <li>Dans <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a>, créez une clé et collez-la ici.</li>
+        </ol>
+        <label class="field">Clé API <input id="ai-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+        <p class="hint small">La clé reste dans ce navigateur et n'est jamais envoyée dans votre dépôt GitHub. À saisir une fois par appareil.</p>
+        <p class="form-error" id="ai-key-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="btn btn-quiet danger" id="ai-key-remove" type="button">Supprimer la clé</button>
+          <span class="spacer"></span>
+          <button class="btn btn-primary" id="ai-key-save" type="button">Enregistrer</button>
+        </div>
+      </div>
+
+      <div class="assistant-main" id="assistant-main">
+        <p class="hint small" id="assistant-scope"></p>
+        <div class="assistant-actions" id="assistant-actions"></div>
+        <div class="assistant-conversation" id="assistant-conversation" aria-live="polite"></div>
+        <div class="assistant-tools">
+          <button class="btn btn-quiet" id="assistant-stop" type="button" hidden>Arrêter</button>
+          <button class="btn btn-quiet" id="assistant-reset" type="button">Nouvelle conversation</button>
+          <span class="hint small" id="assistant-cost"></span>
+        </div>
+        <form class="assistant-form" id="assistant-form">
+          <textarea id="assistant-question" rows="2" placeholder="Posez une question sur votre roman…" aria-label="Question à l'assistant"></textarea>
+          <div class="assistant-form-row">
+            <label class="check"><input type="checkbox" id="assistant-whole"> Tout le roman en contexte</label>
+            <button class="btn btn-primary" type="submit">Envoyer</button>
+          </div>
+        </form>
+      </div>
+    </aside>
   </div>
+
+  <dialog class="dialog" id="note-dialog" aria-labelledby="note-title-h">
+    <form method="dialog" id="note-form">
+      <h2 id="note-title-h">Fiche</h2>
+      <div class="row">
+        <label class="grow">Nom <input name="name" type="text" autocomplete="off" required></label>
+        <label>Type
+          <select name="type">
+            <option>Personnage</option>
+            <option>Lieu</option>
+            <option>Objet</option>
+            <option>Intrigue</option>
+            <option>Autre</option>
+          </select>
+        </label>
+      </div>
+      <label>Notes <textarea name="content" rows="10" placeholder="Apparence, caractère, passé, relations, détails à ne pas oublier…"></textarea></label>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet danger" id="note-delete" type="button">Supprimer</button>
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate type="submit">Fermer</button>
+        <button class="btn btn-primary" id="note-save" type="button">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="goal-dialog" aria-labelledby="goal-title-h">
+    <form method="dialog" id="goal-form">
+      <h2 id="goal-title-h">Objectifs d'écriture</h2>
+      <label>Mots par jour <input name="daily" type="number" min="0" step="50" placeholder="ex. 500"></label>
+      <label>Longueur visée du roman (mots) <input name="total" type="number" min="0" step="1000" placeholder="ex. 80000"></label>
+      <p class="hint small">Laissez vide pour ne pas suivre un objectif. Le compteur du jour repart à zéro chaque matin.</p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate type="submit">Annuler</button>
+        <button class="btn btn-primary" id="goal-save" type="button">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="dialog" id="sync-dialog" aria-labelledby="sync-title">
     <form method="dialog" id="sync-form">
@@ -99,6 +200,7 @@
   </dialog>
 
   <script src="sync.js"></script>
+  <script src="ai.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
