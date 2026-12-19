@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1b19" media="(prefers-color-scheme: dark)">
+  <title>Scribe</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Chapitres">
+      <div class="sidebar-head">
+        <input id="novel-title" class="novel-title" type="text" aria-label="Titre du roman" placeholder="Titre du roman">
+        <p class="novel-stats" id="novel-stats"></p>
+      </div>
+      <ol class="chapter-list" id="chapter-list"></ol>
+      <button class="btn btn-add" id="add-chapter" type="button">+ Nouveau chapitre</button>
+      <div class="sidebar-foot">
+        <button class="btn btn-quiet" id="export-btn" type="button">Exporter</button>
+        <button class="btn btn-quiet" id="import-btn" type="button">Importer</button>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="toggle-sidebar" type="button" aria-label="Afficher les chapitres" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <input id="chapter-title" class="chapter-title" type="text" aria-label="Titre du chapitre" placeholder="Titre du chapitre">
+        <span class="save-state" id="save-state" aria-live="polite"></span>
+        <button class="icon-btn" id="chapter-menu-btn" type="button" aria-label="Actions du chapitre" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg>
+        </button>
+        <div class="menu" id="chapter-menu" role="menu" hidden>
+          <button role="menuitem" type="button" data-action="up">Monter le chapitre</button>
+          <button role="menuitem" type="button" data-action="down">Descendre le chapitre</button>
+          <button role="menuitem" type="button" data-action="download">Télécharger en texte</button>
+          <button role="menuitem" type="button" data-action="delete" class="danger">Supprimer le chapitre</button>
+        </div>
+      </header>
+
+      <textarea id="editor" class="editor" spellcheck="true" lang="fr" aria-label="Texte du chapitre" placeholder="Il était une fois…"></textarea>
+
+      <footer class="statusbar">
+        <span id="chapter-stats"></span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
