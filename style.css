@@ -529,3 +529,25 @@ html, body {
   .assistant-main { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .dialog .row { flex-direction: column; }
 }
+
+/* Réglages de l'assistant : mode gratuit ou clé API */
+.modes { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.modes legend { font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
+.mode { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 0.85rem; line-height: 1.45; color: var(--muted); cursor: pointer; }
+.mode strong { color: var(--text); }
+.mode:has(input:checked) { border-color: var(--accent); }
+.mode input { margin-top: 3px; accent-color: var(--accent); }
+.api-fields { display: flex; flex-direction: column; gap: 10px; }
+.api-fields[hidden] { display: none; }
+.field select { font: inherit; font-size: 0.9rem; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+
+/* Copier-coller avec Claude.ai */
+.msg.manual { display: flex; flex-direction: column; gap: 8px; }
+.manual-step { margin: 0; font-size: 0.9rem; }
+.msg.manual .msg-actions { margin-top: 0; }
+.manual-raw, .manual-answer {
+  width: 100%; font: inherit; font-size: 0.9rem; padding: 8px 10px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text);
+}
+.manual-answer { font-family: var(--editor-font); }
+.manual-raw[hidden] { display: none; }

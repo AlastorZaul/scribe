@@ -84,13 +84,31 @@
       </div>
 
       <div class="assistant-settings" id="assistant-settings" hidden>
-        <p class="hint">L'assistant utilise Claude, l'IA d'Anthropic. Il faut une clé API, payée à l'usage (quelques centimes par demande sur un chapitre).</p>
-        <ol class="hint small">
-          <li>Créez un compte sur la <a href="https://platform.claude.com/" target="_blank" rel="noopener">console Claude</a> et ajoutez un peu de crédit.</li>
-          <li>Dans <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a>, créez une clé et collez-la ici.</li>
-        </ol>
-        <label class="field">Clé API <input id="ai-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
-        <p class="hint small">La clé reste dans ce navigateur et n'est jamais envoyée dans votre dépôt GitHub. À saisir une fois par appareil.</p>
+        <fieldset class="modes">
+          <legend>Comment utiliser l'IA ?</legend>
+          <label class="mode">
+            <input type="radio" name="ai-mode" id="ai-mode-manual" value="manual">
+            <span><strong>Gratuit, par copier-coller</strong><br>Scribe prépare la demande, vous la collez dans <a href="https://claude.ai/" target="_blank" rel="noopener">Claude.ai</a> (compte gratuit) et vous recollez la réponse ici.</span>
+          </label>
+          <label class="mode">
+            <input type="radio" name="ai-mode" id="ai-mode-api" value="api">
+            <span><strong>Intégré, avec une clé API</strong><br>Les réponses arrivent directement dans Scribe. Payé à l'usage.</span>
+          </label>
+        </fieldset>
+        <div class="api-fields" id="ai-api-fields">
+          <label class="field">Modèle
+            <select id="ai-model">
+              <option value="opus">Claude Opus 5.5 : meilleure qualité, quelques centimes par demande</option>
+              <option value="haiku">Claude Haiku 5.5 : économique, une fraction de centime</option>
+            </select>
+          </label>
+          <ol class="hint small">
+            <li>Créez un compte sur la <a href="https://platform.claude.com/" target="_blank" rel="noopener">console Claude</a> et ajoutez un peu de crédit.</li>
+            <li>Dans <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys</a>, créez une clé et collez-la ici.</li>
+          </ol>
+          <label class="field">Clé API <input id="ai-key" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+          <p class="hint small">La clé reste dans ce navigateur et n'est jamais envoyée dans votre dépôt GitHub. À saisir une fois par appareil.</p>
+        </div>
         <p class="form-error" id="ai-key-error" role="alert"></p>
         <div class="dialog-actions">
           <button class="btn btn-quiet danger" id="ai-key-remove" type="button">Supprimer la clé</button>

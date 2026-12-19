@@ -12,10 +12,12 @@
 
 const AI_KEY = "scribe.ai.v1";
 const SDK_URL = "./vendor/anthropic-sdk-1.23.0.js";
-const MODEL = "claude-opus-5-5";
-
-// Tarifs Claude Opus 5.5 en dollars par million de jetons, pour l'estimation affichée.
-const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
+// Modèles proposés. Tarifs en dollars par million de jetons, pour l'estimation affichée.
+const MODELS = {
+  opus: { id: "claude-opus-5-5", fallbacks: true, price: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 } },
+  haiku: { id: "claude-haiku-5-5", fallbacks: false, price: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
+};
+const CLAUDE_WEB = "https://claude.ai/new";
 
 const SYSTEM_PROMPT = `Tu es l'assistant d'écriture d'un romancier qui écrit en français. Tu l'aides sur son propre manuscrit.
 
@@ -72,12 +74,17 @@ function loadSdk() {
   return sdkPromise;
 }
 
-function estimateCost(u) {
+function estimateCost(u, price) {
   if (!u) return 0;
-  return ((u.input_tokens || 0) * PRICE.input +
-    (u.output_tokens || 0) * PRICE.output +
-    (u.cache_creation_input_tokens || 0) * PRICE.cacheWrite +
-    (u.cache_read_input_tokens || 0) * PRICE.cacheRead) / 1e6;
+  return ((u.input_tokens || 0) * price.input +
+    (u.output_tokens || 0) * price.output +
+    (u.cache_creation_input_tokens || 0) * price.cacheWrite +
+    (u.cache_read_input_tokens || 0) * price.cacheRead) / 1e6;
+}
+
+/** Transforme le contenu d'un message en texte brut, pour le copier-coller. */
+function contentToText(content) {
+  return typeof content === "string" ? content : content.map((b) => b.text).join("\n\n");
 }
 
 function explainAiError(e, A) {
@@ -118,6 +125,10 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
     settingsBtn: $("assistant-settings-btn"),
     settings: $("assistant-settings"),
     keyInput: $("ai-key"),
+    modeApi: $("ai-mode-api"),
+    modeManual: $("ai-mode-manual"),
+    apiFields: $("ai-api-fields"),
+    model: $("ai-model"),
     keySave: $("ai-key-save"),
     keyError: $("ai-key-error"),
     main: $("assistant-main"),
@@ -133,6 +144,8 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
   };
 
   let settings = loadAiSettings();
+  const mode = () => settings.mode || (settings.apiKey ? "api" : "manual");
+  const modelConf = () => MODELS[settings.model] || MODELS.opus;
   let running = null;      // flux en cours
   let chat = [];           // conversation libre en cours
   let sessionCost = 0;
@@ -216,15 +229,75 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
     ui.main.hidden = show;
     ui.keyError.textContent = message || "";
     if (show) {
+      ui.modeApi.checked = mode() === "api";
+      ui.modeManual.checked = mode() === "manual";
+      ui.model.value = settings.model || "opus";
+      ui.apiFields.hidden = mode() !== "api";
+      $("ai-key-remove").hidden = mode() !== "api" || !settings.apiKey;
       ui.keyInput.value = "";
       ui.keyInput.placeholder = settings.apiKey ? "Clé enregistrée (laisser vide pour la garder)" : "sk-ant-…";
-      ui.keyInput.focus();
     }
   }
 
   /* ----- Appel à l'IA ----- */
 
-  async function run({ userContent, history, onDone, label }) {
+  /** Mode gratuit : la demande est copiée pour Claude.ai, et la réponse recollée ici. */
+  function runManual({ userContent, history, onDone }) {
+    const prompt = history.length === 0
+      ? `${SYSTEM_PROMPT}\n\n---\n\n${contentToText(userContent)}`
+      : contentToText(userContent);
+    const out = bubble("assistant", "");
+    out.div.classList.add("manual");
+    const intro = document.createElement("p");
+    intro.className = "manual-step";
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(prompt);
+        intro.textContent = history.length === 0
+          ? "Demande copiée. Collez-la dans une nouvelle conversation Claude.ai, puis recollez la réponse ci-dessous."
+          : "Question copiée. Collez-la dans la même conversation Claude.ai, puis recollez la réponse ci-dessous.";
+      } catch (_) {
+        intro.textContent = "Copie automatique impossible : sélectionnez le texte ci-dessous et copiez-le.";
+        raw.hidden = false;
+      }
+    };
+    const raw = document.createElement("textarea");
+    raw.className = "manual-raw";
+    raw.readOnly = true;
+    raw.rows = 4;
+    raw.value = prompt;
+    raw.hidden = true;
+    const answer = document.createElement("textarea");
+    answer.className = "manual-answer";
+    answer.rows = 5;
+    answer.placeholder = "Collez ici la réponse de Claude…";
+    out.body.replaceWith(intro);
+    out.div.append(raw);
+    addResultButtons(out, [
+      ["Copier à nouveau", () => copy()],
+      ["Ouvrir Claude.ai", () => window.open(CLAUDE_WEB, "_blank", "noopener")],
+    ]);
+    out.div.append(answer);
+    const use = document.createElement("button");
+    use.type = "button";
+    use.className = "btn btn-primary";
+    use.textContent = "Utiliser cette réponse";
+    out.div.append(use);
+    use.addEventListener("click", () => {
+      const text = answer.value.trim();
+      if (!text) { answer.focus(); return; }
+      const res = bubble("assistant", "");
+      renderRichText(res.body, text);
+      use.disabled = true;
+      answer.readOnly = true;
+      onDone && onDone(text, res, [...history, { role: "user", content: userContent }, { role: "assistant", content: text }]);
+    });
+    copy();
+  }
+
+  async function run(args) {
+    if (mode() === "manual") return runManual(args);
+    const { userContent, history, onDone } = args;
     if (!settings.apiKey) { showSettings(true, "Ajoutez votre clé API pour utiliser l'assistant."); return; }
     let A;
     const out = bubble("assistant", "");
@@ -234,13 +307,15 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
     let text = "";
     try {
       A = await loadSdk();
+      var conf;
       const client = new A({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
       const messages = [...history, { role: "user", content: userContent }];
+      conf = modelConf();
       running = client.beta.messages.stream({
-        model: MODEL,
+        model: conf.id,
         max_tokens: 64000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
+        // Repli automatique sur un autre modèle en cas de refus (non proposé pour Haiku).
+        ...(conf.fallbacks ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
         output_config: { effort: "medium" },
         system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
         messages,
@@ -260,9 +335,11 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
         return;
       }
       if (final.stop_reason === "max_tokens") text += "\n\n(Réponse coupée car trop longue.)";
-      const cost = estimateCost(final.usage);
+      const cost = estimateCost(final.usage, conf.price);
       sessionCost += cost;
-      ui.cost.textContent = `Coût estimé de la session : ${sessionCost.toLocaleString("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 3 })}`;
+      ui.cost.textContent = sessionCost < 0.001
+        ? "Coût estimé de la session : moins de 0,001 $US"
+        : `Coût estimé de la session : ${sessionCost.toLocaleString("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 3 })}`;
       onDone && onDone(text.trim(), out, [...messages, { role: "assistant", content: final.content.filter((b) => b.type === "text") }]);
     } catch (e) {
       console.error(e);
@@ -392,11 +469,24 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
   ui.reset.addEventListener("click", () => { chat = []; ui.conversation.replaceChildren(); });
   ui.settingsBtn.addEventListener("click", () => showSettings(ui.settings.hidden));
 
+  const syncModeFields = () => {
+    ui.apiFields.hidden = !ui.modeApi.checked;
+    $("ai-key-remove").hidden = !ui.modeApi.checked || !settings.apiKey;
+  };
+  ui.modeApi.addEventListener("change", syncModeFields);
+  ui.modeManual.addEventListener("change", syncModeFields);
+
   ui.keySave.addEventListener("click", () => {
-    const key = ui.keyInput.value.trim();
-    if (key && !key.startsWith("sk-ant-")) { ui.keyError.textContent = "Une clé API Anthropic commence par « sk-ant- »."; return; }
-    if (key) { settings = { ...settings, apiKey: key }; saveAiSettings(settings); }
-    if (!settings.apiKey) { ui.keyError.textContent = "Collez votre clé API."; return; }
+    const m = ui.modeApi.checked ? "api" : "manual";
+    if (m === "api") {
+      const key = ui.keyInput.value.trim();
+      if (key && !key.startsWith("sk-ant-")) { ui.keyError.textContent = "Une clé API Anthropic commence par « sk-ant- »."; return; }
+      if (key) settings = { ...settings, apiKey: key };
+      if (!settings.apiKey) { ui.keyError.textContent = "Collez votre clé API."; return; }
+    }
+    settings = { ...settings, mode: m, model: ui.model.value };
+    saveAiSettings(settings);
+    updateModeHint();
     showSettings(false);
   });
 
@@ -405,6 +495,11 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
     saveAiSettings(settings);
     showSettings(true, "Clé supprimée de cet appareil.");
   });
+
+  function updateModeHint() {
+    ui.cost.textContent = mode() === "manual" ? "Mode gratuit : copier-coller avec Claude.ai"
+      : sessionCost ? ui.cost.textContent : (settings.model === "haiku" ? "Mode économique (Haiku)" : "");
+  }
 
   document.addEventListener("selectionchange", () => {
     if (!ui.panel.hidden && document.activeElement === editor) updateScope();
@@ -415,9 +510,9 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
       ui.panel.hidden = false;
       document.body.classList.add("assistant-open");
       updateScope();
-      if (!settings.apiKey) showSettings(true);
-      else showSettings(false);
-      loadSdk().catch(() => {}); // préchargement
+      updateModeHint();
+      showSettings(mode() === "api" && !settings.apiKey);
+      if (mode() === "api") loadSdk().catch(() => {}); // préchargement
     },
     close() {
       ui.panel.hidden = true;
