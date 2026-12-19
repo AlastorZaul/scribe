@@ -1,7 +1,7 @@
 // Garde une copie des fichiers de l'application pour qu'elle s'ouvre sans réseau.
 // Réseau d'abord, pour toujours obtenir la dernière version quand c'est possible.
-const CACHE = "scribe-v1";
-const FILES = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon.svg"];
+const CACHE = "scribe-v2";
+const FILES = ["./", "index.html", "style.css", "app.js", "sync.js", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));

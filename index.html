@@ -20,6 +20,8 @@
       <ol class="chapter-list" id="chapter-list"></ol>
       <button class="btn btn-add" id="add-chapter" type="button">+ Nouveau chapitre</button>
       <div class="sidebar-foot">
+        <button class="btn btn-quiet" id="sync-btn" type="button">Synchronisation</button>
+        <button class="btn btn-quiet" id="history-btn" type="button">Historique</button>
         <button class="btn btn-quiet" id="export-btn" type="button">Exporter</button>
         <button class="btn btn-quiet" id="import-btn" type="button">Importer</button>
         <input id="import-file" type="file" accept=".json,application/json" hidden>
@@ -49,11 +51,54 @@
       <textarea id="editor" class="editor" spellcheck="true" lang="fr" aria-label="Texte du chapitre" placeholder="Il était une fois…"></textarea>
 
       <footer class="statusbar">
+        <button class="sync-status" id="sync-status" type="button"></button>
         <span id="chapter-stats"></span>
       </footer>
     </main>
   </div>
 
+  <dialog class="dialog" id="sync-dialog" aria-labelledby="sync-title">
+    <form method="dialog" id="sync-form">
+      <h2 id="sync-title">Synchronisation avec GitHub</h2>
+      <p class="hint">Votre roman est enregistré dans un dépôt GitHub <strong>privé</strong>. Chaque sauvegarde y devient une version, et vous retrouvez votre texte sur tous vos appareils.</p>
+      <details class="howto">
+        <summary>Comment préparer le dépôt et le jeton</summary>
+        <ol>
+          <li><a href="https://github.com/new" target="_blank" rel="noopener">Créez un dépôt</a> en le cochant <strong>Private</strong>, par exemple <code>scribe-manuscrit</code>.</li>
+          <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créez un jeton « fine-grained »</a> : dans <em>Repository access</em>, choisissez <em>Only select repositories</em> et ce dépôt ; dans <em>Permissions</em>, mettez <em>Contents</em> sur <em>Read and write</em>.</li>
+          <li>Collez le jeton ci-dessous. Faites la même chose une fois sur chaque appareil.</li>
+        </ol>
+      </details>
+      <label>Dépôt <input name="repo" type="text" placeholder="AlastorZaul/scribe-manuscrit" autocomplete="off" required></label>
+      <label>Jeton d'accès <input name="token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+      <details class="howto">
+        <summary>Options avancées</summary>
+        <label>Branche <input name="branch" type="text" placeholder="branche par défaut" autocomplete="off"></label>
+        <label>Fichier <input name="path" type="text" placeholder="roman.json" autocomplete="off"></label>
+      </details>
+      <p class="hint small">Le jeton reste dans ce navigateur. Il ne donne accès qu'au dépôt choisi.</p>
+      <p class="form-error" id="sync-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet danger" id="sync-disconnect" type="button">Déconnecter</button>
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate type="submit">Annuler</button>
+        <button class="btn btn-primary" id="sync-save" type="button">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog dialog-wide" id="history-dialog" aria-labelledby="history-title">
+    <div class="dialog-head">
+      <h2 id="history-title">Historique</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Fermer">✕</button>
+    </div>
+    <div class="history">
+      <ol class="version-list" id="version-list"></ol>
+      <div class="version-detail" id="version-detail"><p class="hint">Choisissez une version.</p></div>
+    </div>
+  </dialog>
+
+  <script src="sync.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
