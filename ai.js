@@ -17,7 +17,13 @@ const MODELS = {
   opus: { id: "claude-opus-5-5", fallbacks: true, price: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 } },
   haiku: { id: "claude-haiku-5-5", fallbacks: false, price: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
 };
-const CLAUDE_WEB = "https://claude.ai/new";
+// IA utilisables en copier-coller, dans leur version web.
+const WEB_AIS = {
+  claude: { name: "Claude", url: "https://claude.ai/new" },
+  chatgpt: { name: "ChatGPT", url: "https://chatgpt.com/" },
+  gemini: { name: "Gemini", url: "https://gemini.google.com/app" },
+  lechat: { name: "Le Chat (Mistral)", url: "https://chat.mistral.ai/chat" },
+};
 
 const SYSTEM_PROMPT = `Tu es l'assistant d'écriture d'un romancier qui écrit en français. Tu l'aides sur son propre manuscrit.
 
@@ -146,6 +152,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
   let settings = loadAiSettings();
   const mode = () => settings.mode || (settings.apiKey ? "api" : "manual");
   const modelConf = () => MODELS[settings.model] || MODELS.opus;
+  const webAi = () => WEB_AIS[settings.webAi] || WEB_AIS.claude;
   let running = null;      // flux en cours
   let chat = [];           // conversation libre en cours
   let sessionCost = 0;
@@ -233,6 +240,8 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
       ui.modeManual.checked = mode() === "manual";
       ui.model.value = settings.model || "opus";
       ui.apiFields.hidden = mode() !== "api";
+      $("ai-manual-fields").hidden = mode() !== "manual";
+      $("ai-web").value = settings.webAi || "claude";
       $("ai-key-remove").hidden = mode() !== "api" || !settings.apiKey;
       ui.keyInput.value = "";
       ui.keyInput.placeholder = settings.apiKey ? "Clé enregistrée (laisser vide pour la garder)" : "sk-ant-…";
@@ -241,7 +250,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
 
   /* ----- Appel à l'IA ----- */
 
-  /** Mode gratuit : la demande est copiée pour Claude.ai, et la réponse recollée ici. */
+  /** Mode gratuit : la demande est copiée pour l'IA web choisie, et la réponse recollée ici. */
   function runManual({ userContent, history, onDone }) {
     const prompt = history.length === 0
       ? `${SYSTEM_PROMPT}\n\n---\n\n${contentToText(userContent)}`
@@ -254,8 +263,8 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
       try {
         await navigator.clipboard.writeText(prompt);
         intro.textContent = history.length === 0
-          ? "Demande copiée. Collez-la dans une nouvelle conversation Claude.ai, puis recollez la réponse ci-dessous."
-          : "Question copiée. Collez-la dans la même conversation Claude.ai, puis recollez la réponse ci-dessous.";
+          ? `Demande copiée. Collez-la dans une nouvelle conversation ${webAi().name}, puis recollez la réponse ci-dessous.`
+          : `Question copiée. Collez-la dans la même conversation ${webAi().name}, puis recollez la réponse ci-dessous.`;
       } catch (_) {
         intro.textContent = "Copie automatique impossible : sélectionnez le texte ci-dessous et copiez-le.";
         raw.hidden = false;
@@ -275,7 +284,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
     out.div.append(raw);
     addResultButtons(out, [
       ["Copier à nouveau", () => copy()],
-      ["Ouvrir Claude.ai", () => window.open(CLAUDE_WEB, "_blank", "noopener")],
+      [`Ouvrir ${webAi().name}`, () => window.open(webAi().url, "_blank", "noopener")],
     ]);
     out.div.append(answer);
     const use = document.createElement("button");
@@ -471,6 +480,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
 
   const syncModeFields = () => {
     ui.apiFields.hidden = !ui.modeApi.checked;
+    $("ai-manual-fields").hidden = ui.modeApi.checked;
     $("ai-key-remove").hidden = !ui.modeApi.checked || !settings.apiKey;
   };
   ui.modeApi.addEventListener("change", syncModeFields);
@@ -484,7 +494,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
       if (key) settings = { ...settings, apiKey: key };
       if (!settings.apiKey) { ui.keyError.textContent = "Collez votre clé API."; return; }
     }
-    settings = { ...settings, mode: m, model: ui.model.value };
+    settings = { ...settings, mode: m, model: ui.model.value, webAi: $("ai-web").value };
     saveAiSettings(settings);
     updateModeHint();
     showSettings(false);
@@ -497,7 +507,7 @@ function createAssistant({ getNovel, getCurrent, editor, applyEdit, countWords }
   });
 
   function updateModeHint() {
-    ui.cost.textContent = mode() === "manual" ? "Mode gratuit : copier-coller avec Claude.ai"
+    ui.cost.textContent = mode() === "manual" ? `Mode gratuit : copier-coller avec ${webAi().name}`
       : sessionCost ? ui.cost.textContent : (settings.model === "haiku" ? "Mode économique (Haiku)" : "");
   }
 

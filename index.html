@@ -88,13 +88,23 @@
           <legend>Comment utiliser l'IA ?</legend>
           <label class="mode">
             <input type="radio" name="ai-mode" id="ai-mode-manual" value="manual">
-            <span><strong>Gratuit, par copier-coller</strong><br>Scribe prépare la demande, vous la collez dans <a href="https://claude.ai/" target="_blank" rel="noopener">Claude.ai</a> (compte gratuit) et vous recollez la réponse ici.</span>
+            <span><strong>Gratuit, par copier-coller</strong><br>Scribe prépare la demande, vous la collez dans l'IA de votre choix (compte gratuit) et vous recollez la réponse ici.</span>
           </label>
           <label class="mode">
             <input type="radio" name="ai-mode" id="ai-mode-api" value="api">
             <span><strong>Intégré, avec une clé API</strong><br>Les réponses arrivent directement dans Scribe. Payé à l'usage.</span>
           </label>
         </fieldset>
+        <div class="api-fields" id="ai-manual-fields">
+          <label class="field">IA à utiliser
+            <select id="ai-web">
+              <option value="claude">Claude (claude.ai)</option>
+              <option value="chatgpt">ChatGPT (chatgpt.com)</option>
+              <option value="gemini">Gemini (gemini.google.com)</option>
+              <option value="lechat">Le Chat de Mistral (chat.mistral.ai)</option>
+            </select>
+          </label>
+        </div>
         <div class="api-fields" id="ai-api-fields">
           <label class="field">Modèle
             <select id="ai-model">

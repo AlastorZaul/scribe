@@ -25,7 +25,7 @@ Le bouton **Synchronisation** relie Scribe à un dépôt GitHub **privé** (par 
 - **Assistant** (bouton ✦ en haut) : Claude, l'IA d'Anthropic, propose de reformuler ou corriger un passage, écrire la suite, donner des idées ou un avis de lecteur, vérifier la cohérence avec le reste du roman, et répond aux questions. Rien n'est modifié sans un clic sur « Remplacer » ou « Insérer ».
 
 Deux façons d'utiliser l'assistant, au choix dans ses réglages :
-- **Gratuit, par copier-coller** : Scribe prépare la demande complète (consignes, fiches, chapitre), vous la collez dans Claude.ai avec un compte gratuit, puis vous recollez la réponse dans Scribe.
+- **Gratuit, par copier-coller** : Scribe prépare la demande complète (consignes, fiches, chapitre), vous la collez dans l'IA web de votre choix (Claude, ChatGPT, Gemini ou Le Chat de Mistral) avec un compte gratuit, puis vous recollez la réponse dans Scribe.
 - **Intégré, avec une clé API Anthropic** (console Claude, paiement à l'usage), saisie une fois par appareil et jamais synchronisée. Modèle au choix : Claude Opus 5.5 (meilleure qualité) ou Claude Haiku 5.5 (économique). Le coût estimé de la session s'affiche sous la conversation. Le SDK officiel `@anthropic-ai/sdk` est inclus dans `vendor/` (licence Apache 2.0) pour ne dépendre d'aucun CDN.
 
 Sur téléphone, « Ajouter à l'écran d'accueil » donne une icône qui ouvre Scribe comme une application, même hors ligne.
